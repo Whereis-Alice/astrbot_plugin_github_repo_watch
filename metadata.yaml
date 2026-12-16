@@ -6,4 +6,9 @@ version: v0.3.0
 author: Huli3
 repo: https://github.com/Whereis-Alice/astrbot_plugin_github_repo_watch
 logo_path: logo.png
-astrbot_version: ">=4.16,<5"
+astrbot_version: '>=4.16,<5'
+views:
+- name: subscriptions
+  title: 仓库订阅
+  description: 管理 GitHub 仓库、通知会话和轮询状态。
+  target: plugin_page
