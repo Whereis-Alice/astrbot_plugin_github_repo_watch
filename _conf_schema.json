@@ -23,6 +23,12 @@
     "default": 300,
     "hint": "建议不要低于 60 秒。"
   },
+  "max_repositories": {
+    "type": "int",
+    "description": "最多监控的仓库数",
+    "default": 100,
+    "hint": "用于限制误配置造成的 API 请求量；插件最多接受 500 个仓库。"
+  },
   "request_timeout_seconds": {
     "type": "int",
     "description": "GitHub API 请求超时（秒）",
@@ -30,8 +36,9 @@
   },
   "max_commits_per_check": {
     "type": "int",
-    "description": "每次检查最多读取的最新提交数",
-    "default": 10
+    "description": "每次检查最多通知的提交数",
+    "default": 10,
+    "hint": "范围 1–100；会分页查找上次游标，并按批次补发积压提交，避免漏报。"
   },
   "max_release_body_length": {
     "type": "int",
@@ -42,6 +49,12 @@
     "type": "int",
     "description": "CHANGELOG 增量最大长度",
     "default": 1500
+  },
+  "changelog_cache_ttl_seconds": {
+    "type": "int",
+    "description": "CHANGELOG 缓存秒数",
+    "default": 900,
+    "hint": "普通轮询使用缓存；有提交或 Release 更新时会立即刷新。"
   },
   "send_changelog_for_commits": {
     "type": "bool",
@@ -137,7 +150,17 @@
             "type": "text",
             "description": "该仓库专属推送会话 UMO",
             "default": "",
-            "hint": "每行一个 UMO。为空则使用默认推送会话。"
+            "hint": "每行一个 UMO；specific 模式留空时不会向任何会话推送。"
+          },
+          "target_mode": {
+            "type": "string",
+            "description": "推送范围",
+            "default": "default",
+            "options": [
+              "default",
+              "specific"
+            ],
+            "hint": "default 使用全局目标；specific 只发给 target_umos，列表为空时表示暂停该仓库推送。"
           },
           "silent_on_empty_target": {
             "type": "bool",

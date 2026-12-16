@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#f4f5f8" />
+    <title>GitHub 仓库订阅</title>
+    <link rel="icon" type="image/png" href="./assets/logo.png" />
+    <link rel="stylesheet" href="./style.css" />
+    <script type="module" src="./app.js"></script>
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="topbar">
+        <a class="brand" href="#dashboard" aria-label="GitHub 仓库订阅首页">
+          <span class="brand-mark" aria-hidden="true">
+            <img src="./assets/logo.svg" alt="" />
+          </span>
+          <span class="brand-copy">
+            <strong>仓库哨站</strong>
+            <span>GITHUB REPO WATCH</span>
+          </span>
+        </a>
+        <div class="topbar-right">
+          <span class="topbar-caption">订阅控制台</span>
+          <span class="topbar-separator" aria-hidden="true"></span>
+          <button class="icon-button" id="refresh-button" type="button" title="刷新数据" aria-label="刷新数据">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16.3 8a6.5 6.5 0 0 0-11.5-2L3 8m0 0V4.8M3 8h3.2M3.7 12a6.5 6.5 0 0 0 11.5 2L17 12m0 0v3.2m0-3.2h-3.2" /></svg>
+          </button>
+        </div>
+      </header>
+
+      <main id="app" aria-busy="true">
+        <section class="welcome-row" aria-labelledby="page-title">
+          <div>
+            <p class="eyebrow">监控概览 <span aria-hidden="true">/</span> SUBSCRIPTIONS</p>
+            <h1 id="page-title">仓库订阅</h1>
+            <p class="page-intro">集中管理监控仓库、通知会话与检查节奏。</p>
+          </div>
+          <div class="welcome-actions">
+            <span class="live-status" id="live-status"><span class="status-dot"></span><span id="status-label">正在连接</span></span>
+            <button class="button button-primary" id="check-button" type="button">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3.2v2.1m0 9.4v2.1m6.8-6.8h-2.1m-9.4 0H3.2m11.6-4.8-1.5 1.5m-6.6 6.6-1.5 1.5m9.6 0-1.5-1.5m-6.6-6.6L5.2 5.2" /><circle cx="10" cy="10" r="3.1" /></svg>
+              立即检查
+            </button>
+          </div>
+        </section>
+
+        <section class="metric-grid" aria-label="订阅统计">
+          <article class="metric-card metric-accent-indigo">
+            <div class="metric-top"><span class="metric-label">监控仓库</span><span class="metric-icon">⌘</span></div>
+            <div class="metric-value" id="metric-repositories">—</div>
+            <div class="metric-foot"><span id="metric-enabled">读取中</span><span class="metric-foot-label">已启用</span></div>
+          </article>
+          <article class="metric-card metric-accent-teal">
+            <div class="metric-top"><span class="metric-label">通知会话</span><span class="metric-icon">↗</span></div>
+            <div class="metric-value" id="metric-targets">—</div>
+            <div class="metric-foot"><span class="metric-foot-label">个投递目标</span><span class="metric-foot-label">安全路由</span></div>
+          </article>
+          <article class="metric-card metric-accent-amber">
+            <div class="metric-top"><span class="metric-label">订阅关系</span><span class="metric-icon">◎</span></div>
+            <div class="metric-value" id="metric-subscribed">—</div>
+            <div class="metric-foot"><span class="metric-foot-label">仓库 × 会话</span><span class="metric-foot-label">当前配置</span></div>
+          </article>
+          <article class="metric-card metric-accent-rose">
+            <div class="metric-top"><span class="metric-label">待处理通知</span><span class="metric-icon">◷</span></div>
+            <div class="metric-value" id="metric-pending">—</div>
+            <div class="metric-foot"><span id="last-check-label">尚无检查记录</span><span class="metric-foot-label">最近检查</span></div>
+          </article>
+        </section>
+
+        <section class="system-grid" aria-label="监控状态与设置">
+          <article class="panel health-panel">
+            <div class="panel-heading compact-heading">
+              <div><p class="eyebrow">SYSTEM HEALTH</p><h2>监控状态</h2></div>
+              <span class="health-chip" id="health-chip">等待状态</span>
+            </div>
+            <div class="health-details">
+              <div class="health-item"><span class="detail-label">最近检查</span><strong id="last-check-value">—</strong></div>
+              <div class="health-item"><span class="detail-label">下次检查</span><strong id="next-check-value">—</strong></div>
+            </div>
+            <div class="rate-limit-block">
+              <div class="rate-limit-caption"><span>GitHub API 额度</span><strong id="rate-limit-text">—</strong></div>
+              <div class="progress-track"><span class="progress-fill" id="rate-limit-fill"></span></div>
+              <div class="rate-limit-foot"><span id="rate-limit-reset">使用 Token 可提升额度</span><span id="token-state">Token 未配置</span></div>
+            </div>
+            <p class="system-error" id="system-error" hidden></p>
+          </article>
+
+          <article class="panel settings-panel">
+            <div class="panel-heading compact-heading">
+              <div><p class="eyebrow">POLLING</p><h2>检查设置</h2></div>
+              <span class="settings-icon" aria-hidden="true">◌</span>
+            </div>
+            <form id="settings-form" class="settings-form">
+              <label class="switch-row" for="plugin-enabled">
+                <span><strong>启用自动检查</strong><small>关闭后暂停后台轮询</small></span>
+                <input id="plugin-enabled" type="checkbox" />
+                <span class="switch-control" aria-hidden="true"></span>
+              </label>
+              <label class="field-label" for="poll-interval">检查间隔 <span>建议不低于 5 分钟</span></label>
+              <div class="inline-field">
+                <input id="poll-interval" name="poll_interval_seconds" type="number" min="60" max="86400" step="60" value="300" required />
+                <span>秒</span>
+                <button class="button button-subtle" type="submit">保存设置</button>
+              </div>
+            </form>
+          </article>
+        </section>
+
+        <section class="content-grid">
+          <div class="primary-column">
+            <section class="panel repositories-panel" aria-labelledby="repositories-title">
+              <div class="panel-heading repo-heading">
+                <div><p class="eyebrow">WATCH LIST</p><h2 id="repositories-title">仓库列表 <span class="count-badge" id="repo-count">0</span></h2></div>
+                <button class="button button-primary" id="add-repository-button" type="button">
+                  <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12" /></svg>
+                  添加仓库
+                </button>
+              </div>
+              <div class="repo-toolbar">
+                <label class="search-field" for="repo-search">
+                  <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.7" cy="8.7" r="5.4" /><path d="m12.7 12.7 4 4" /></svg>
+                  <input id="repo-search" type="search" placeholder="搜索仓库、分支或会话" autocomplete="off" />
+                  <kbd>/</kbd>
+                </label>
+                <label class="filter-select" for="repo-filter"><span class="sr-only">筛选仓库</span>
+                  <select id="repo-filter"><option value="all">全部仓库</option><option value="enabled">运行中</option><option value="paused">已暂停</option></select>
+                  <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 7.5 5 5 5-5" /></svg>
+                </label>
+              </div>
+              <div class="table-wrap">
+                <table class="repo-table">
+                  <thead><tr><th scope="col">仓库 / 分支</th><th scope="col">监控事件</th><th scope="col">投递目标</th><th scope="col">最近动态</th><th scope="col"><span class="sr-only">操作</span></th></tr></thead>
+                  <tbody id="repo-table-body"></tbody>
+                </table>
+                <div class="empty-state" id="repo-empty" hidden>
+                  <span class="empty-orbit" aria-hidden="true">⌘</span>
+                  <strong id="repo-empty-title">还没有监控仓库</strong>
+                  <p id="repo-empty-text">添加一个 GitHub 仓库，开始接收提交与 Release 通知。</p>
+                  <button class="button button-primary" id="empty-add-repository-button" type="button">添加第一个仓库</button>
+                </div>
+              </div>
+              <div class="list-footer"><span id="repo-result-summary">显示 0 个仓库</span><span>仅展示当前配置的仓库</span></div>
+            </section>
+
+            <section class="panel events-panel" aria-labelledby="events-title">
+              <div class="panel-heading">
+                <div><p class="eyebrow">ACTIVITY</p><h2 id="events-title">最近动态</h2></div>
+                <span class="subtle-label">最新检查记录</span>
+              </div>
+              <div class="event-list" id="event-list"></div>
+              <div class="inline-empty" id="events-empty" hidden>还没有动态记录。检查仓库后，最新结果会显示在这里。</div>
+            </section>
+          </div>
+
+          <aside class="secondary-column">
+            <section class="panel targets-panel" aria-labelledby="targets-title">
+              <div class="panel-heading target-heading">
+                <div><p class="eyebrow">DELIVERY</p><h2 id="targets-title">全局通知会话</h2></div>
+                <button class="icon-button add-target-button" id="add-target-button" type="button" title="添加通知会话" aria-label="添加通知会话"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12" /></svg></button>
+              </div>
+              <p class="panel-description">没有设置专属目标的仓库会发到这些会话。</p>
+              <div class="target-list" id="target-list"></div>
+              <div class="inline-empty target-empty" id="targets-empty" hidden>还没有全局通知会话。可以在仓库设置里使用专属目标。</div>
+              <button class="button button-outline full-width" id="target-add-secondary" type="button">添加通知会话</button>
+            </section>
+
+            <section class="panel guide-panel">
+              <div class="guide-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3.8v2.7m0 11v2.7m8.2-8.2h-2.7m-11 0H3.8m14-5.8-1.9 1.9m-7.8 7.8-1.9 1.9m11.6 0-1.9-1.9m-7.8-7.8L6.2 6.2" /><circle cx="12" cy="12" r="3.8" /></svg></div>
+              <strong>订阅小提示</strong>
+              <p>仓库可以单独指定通知会话。留空时会使用右侧的全局通知会话。</p>
+              <a href="#repositories-title" id="guide-add-link">管理仓库 <span aria-hidden="true">→</span></a>
+            </section>
+          </aside>
+        </section>
+      </main>
+
+      <footer class="page-footer"><span>仓库哨站</span><span>自动检查每 <strong id="footer-interval">5 分钟</strong>运行一次</span></footer>
+    </div>
+
+    <dialog class="editor-dialog" id="repository-dialog" aria-labelledby="repository-dialog-title">
+      <form id="repository-form" method="dialog" class="dialog-form">
+        <div class="dialog-heading">
+          <div><p class="eyebrow">REPOSITORY CONFIG</p><h2 id="repository-dialog-title">添加仓库</h2></div>
+          <button class="icon-button dialog-close" type="button" data-close-dialog="repository-dialog" aria-label="关闭">×</button>
+        </div>
+        <div class="dialog-body">
+          <label class="form-label" for="repository-name">仓库地址 <span class="required-mark">*</span></label>
+          <input class="text-input" id="repository-name" name="name" placeholder="owner/repository" autocomplete="off" required pattern="[^/\s]+/[^/\s]+" />
+          <p class="field-help">填写 GitHub 仓库地址，例如 <code>astrbotdev/AstrBot</code>。</p>
+
+          <label class="form-label" for="repository-branch">监控分支</label>
+          <input class="text-input" id="repository-branch" name="branch" placeholder="留空使用仓库默认分支" autocomplete="off" />
+
+          <fieldset class="fieldset-block">
+            <legend>监控内容</legend>
+            <label class="check-row"><input id="repository-enabled" name="enabled" type="checkbox" checked /><span><strong>启用该仓库</strong><small>暂停后保留配置，不再轮询</small></span></label>
+            <label class="check-row"><input id="watch-commits" name="watch_commits" type="checkbox" checked /><span><strong>Commit / Push</strong><small>检测分支上的新提交</small></span></label>
+            <label class="check-row"><input id="watch-releases" name="watch_releases" type="checkbox" checked /><span><strong>Release</strong><small>检测新版本发布</small></span></label>
+            <label class="check-row"><input id="watch-changelog" name="changelog_enabled" type="checkbox" checked /><span><strong>CHANGELOG 增量</strong><small>有变更时附上更新片段</small></span></label>
+          </fieldset>
+
+          <fieldset class="fieldset-block target-mode-fieldset">
+            <legend>通知会话</legend>
+            <label class="radio-row"><input type="radio" name="target_mode" value="default" checked /><span><strong>使用全局目标</strong><small>将通知发送到右侧配置的全局会话</small></span></label>
+            <label class="radio-row"><input type="radio" name="target_mode" value="specific" /><span><strong>指定专属目标</strong><small>只发送到下方填写的会话</small></span></label>
+            <label class="form-label target-umos-label" for="repository-target-umos">专属 UMO <span>每行一个</span></label>
+            <textarea class="text-input textarea-input" id="repository-target-umos" name="target_umos" rows="3" placeholder="例如：\ndefault:GroupMessage:123456789"></textarea>
+            <p class="field-help" id="repository-target-help">使用右侧全局目标；也可以在聊天中使用「看会话」获取 UMO。</p>
+          </fieldset>
+        </div>
+        <div class="dialog-footer">
+          <button class="button button-danger-text" id="delete-repository-button" type="button" hidden>删除仓库</button>
+          <span class="dialog-spacer"></span>
+          <button class="button button-outline" type="button" data-close-dialog="repository-dialog">取消</button>
+          <button class="button button-primary" type="submit" id="save-repository-button">保存仓库</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="editor-dialog target-dialog" id="target-dialog" aria-labelledby="target-dialog-title">
+      <form id="target-form" method="dialog" class="dialog-form">
+        <div class="dialog-heading">
+          <div><p class="eyebrow">DELIVERY TARGET</p><h2 id="target-dialog-title">添加通知会话</h2></div>
+          <button class="icon-button dialog-close" type="button" data-close-dialog="target-dialog" aria-label="关闭">×</button>
+        </div>
+        <div class="dialog-body">
+          <label class="form-label" for="target-umo">会话 UMO <span class="required-mark">*</span></label>
+          <input class="text-input" id="target-umo" name="umo" placeholder="default:GroupMessage:123456789" autocomplete="off" required />
+          <p class="field-help">用聊天指令「看会话」复制当前会话的 UMO。</p>
+          <label class="check-row target-enabled-row"><input id="target-enabled" name="enabled" type="checkbox" checked /><span><strong>启用该会话</strong><small>关闭后暂时不会向此会话发送通知</small></span></label>
+        </div>
+        <div class="dialog-footer">
+          <button class="button button-danger-text" id="delete-target-button" type="button" hidden>删除会话</button>
+          <span class="dialog-spacer"></span>
+          <button class="button button-outline" type="button" data-close-dialog="target-dialog">取消</button>
+          <button class="button button-primary" type="submit" id="save-target-button">保存会话</button>
+        </div>
+      </form>
+    </dialog>
+
+    <div class="toast-region" id="toast-region" aria-live="polite" aria-atomic="true"></div>
+    <noscript><div class="noscript-notice">此页面需要启用 JavaScript 才能管理订阅。</div></noscript>
+  </body>
+</html>

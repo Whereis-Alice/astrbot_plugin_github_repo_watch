@@ -1,114 +1,69 @@
-# astrbot_plugin_github_repo_watch
+# GitHub Repo Watch
 
-监控多个 GitHub 仓库的以下事件，并主动推送到指定 QQ 会话：
+![GitHub Repo Watch logo](logo.png)
 
-- Commit / Push 变化
-- Release 发布
-- CHANGELOG 新增内容（如果仓库存在且配置启用）
+监控 GitHub 仓库的提交、Release 和 CHANGELOG 更新，并推送到 AstrBot 会话。插件包含订阅管理 WebUI、中文指令、失败重试和 API 额度监控。
 
-## 特点
+## 功能
 
-- 默认目标配置已简化，通常只需要填写会话 `UMO`
-- 支持在当前会话直接快捷订阅仓库
-- 支持多仓库
-- 支持每个仓库单独开关 commit、release、CHANGELOG
-- 采用后台轮询 GitHub REST API，无需额外部署 webhook
+- 轮询多个 GitHub 仓库，监控 Commit/Push 和 Release。
+- 检测 CHANGELOG 顶部或末尾新增的内容，并附在通知中。
+- 订阅控制台可搜索仓库、编辑监控内容、管理 UMO 目标、调整轮询间隔和立即检查。
+- 发送失败的通知会保存到本地待发送队列，按目标退避重试。
+- 分支游标分别保存；切换分支时会重新建立基线。
+- 提交积压时先分页查找旧游标，再按配置分批补发；仅推进到已进入通知队列的提交。
+- CHANGELOG 内容和候选路径会缓存，减少重复请求。
+- 支持公开仓库、带 Token 的私有仓库，以及使用自定义 API 地址的 GitHub Enterprise。
 
-## 安装依赖
+## 安装与配置
+
+AstrBot 需要 `>=4.16,<5`。插件依赖 `httpx`：
 
 ```powershell
 python -m pip install -r requirements.txt
 ```
 
-## 最简单的使用方式
+在 AstrBot 插件详情打开 **仓库订阅** 页面即可添加仓库和通知会话。也可以在插件配置中设置：
 
-1. 在想接收通知的 QQ 会话里执行 `/ghwatchumo`
-2. 把这个 `UMO` 填到插件配置的 `default_targets`
-3. 在同一个会话里执行：
+- `github_token`：建议给多仓库监控配置只读 Token；不要把 Token 粘贴到聊天或 WebUI 页面。
+- `poll_interval_seconds`：默认 300 秒，最少 60 秒。
+- `default_targets`：选择“使用全局目标”的仓库会推送给这些会话。
+- `changelog_cache_ttl_seconds`：默认 900 秒；出现提交或 Release 更新时会立即刷新 CHANGELOG。
+- `github_api_base_url`：GitHub Enterprise API 地址。
 
-```text
-/ghwatchsub owner/repo
-```
+仓库路由可以选择：
 
-例如：
+- `default`：继承全局 `default_targets`。
+- `specific`：只推送给仓库自己的 `target_umos`；列表为空时暂停该仓库通知。
 
-```text
-/ghwatchsub Whereis-Alice/astrbot_plugin_github_repo_watch
-```
+旧配置会在插件启动时迁移。当前会话快捷订阅会写入仓库专属目标，不会自动加入全局目标。
 
-这样当前会话就会开始接收这个仓库的更新，并自动补进默认推送会话列表。
+## 中文指令
 
-## 配置说明
+管理和查询指令默认仅限 AstrBot 管理员；`/当前会话` 可由普通成员使用。
 
-### GitHub Token
+| 指令 | 用途 | 旧指令/别名 |
+|---|---|---|
+| `/订阅 owner/repo` | 验证并订阅仓库到当前会话 | `/ghwatchsub` |
+| `/退订 owner/repo` | 取消当前会话订阅 | `/取消订阅`、`/ghwatchunsub` |
+| `/订阅列表` | 查看当前会话订阅的仓库 | `/我的订阅`、`/ghwatchsubs` |
+| `/监控状态` | 查看监控和 API 额度状态 | `/仓库状态`、`/ghwatchstatus` |
+| `/检查更新` | 立即检查一次 | `/立即检查`、`/ghwatchcheck` |
+| `/测试推送` | 向当前会话发送测试通知 | `/ghwatchtest` |
+| `/当前会话` | 查看当前会话 UMO | `/ghwatchumo` |
 
-在插件配置里填写 `github_token`。
+`/检查更新` 成功时保持静默；失败时会返回简要错误，并把详细信息写入 AstrBot 日志。
 
-- 公共仓库不填也能用，但 API 额度更低
-- 私有仓库建议使用具备读取权限的 Token
+## API 额度与状态
 
-### 默认推送会话
+默认每 5 分钟轮询。未命中 CHANGELOG 时，插件会按缓存周期重新查找候选路径；使用多个仓库时建议配置 Token，并在 WebUI 观察 GitHub API 剩余额度。GitHub 公开匿名额度通常为每 IP 每小时 60 次，已认证额度更高。
 
-`default_targets` 里推荐直接填 `umo`，例如：
+状态文件 `state.json` 位于 AstrBot 插件数据目录，使用原子替换写入，保存提交游标、Release 游标和待发送通知。WebUI 不返回 Token，只显示是否已配置。
 
-```text
-default:GroupMessage:1091576468
-```
+仓库订阅页面和写入 API 使用 AstrBot Dashboard 的登录会话。聊天中的配置修改指令默认要求管理员权限，避免群成员把有 Token 权限的私有仓库活动推送到群里。
 
-使用 `/ghwatchsub owner/repo` 时，插件也会自动把当前会话的 `UMO` 补进这个默认推送列表，方便直接在聊天里完成订阅。
+`qq_official` 不支持本插件使用的主动 UMO 推送方式；其他平台还需支持 AstrBot 的主动发送接口。
 
-### 仓库列表
+## 许可与图标
 
-在 `repositories` 中可手动添加多个仓库，仓库名使用 `owner/repo` 格式。
-
-如果想指定某个仓库只发到特定会话，可填写 `target_umos`，每行一个 UMO。
-
-### 调试模式
-
-建议 Linux 服务器首次联调时先打开 `debug_mode`。
-
-开启后，AstrBot 日志里会额外输出：
-
-- GitHub API 请求地址、状态码、剩余额度
-- 每个仓库本轮检查分支、状态键、新提交数
-- CHANGELOG 查找路径、命中情况、增量长度
-- 推送目标 UMO、发送返回结果
-- HTTP 异常摘要和完整异常栈
-
-## 指令
-
-- `/ghwatchumo`
-  查看当前会话 UMO
-
-- `/ghwatchstatus`
-  查看插件当前配置概况与后台任务状态
-
-- `/ghwatchtest`
-  向当前会话发送测试通知
-
-- `/ghwatchcheck`
-  立即执行一次检查。成功时不回会话消息；如有异常会返回错误，详细日志写后台
-
-- `/ghwatchsub owner/repo`
-  将当前会话订阅到一个仓库，并自动补进默认推送会话列表
-
-- `/ghwatchunsub owner/repo`
-  取消当前会话对一个仓库的订阅
-
-- `/ghwatchsubs`
-  查看当前会话已订阅的仓库
-
-## CHANGELOG 检测逻辑
-
-插件会按仓库配置的 `changelog_paths` 顺序查找文件，例如：
-
-- `CHANGELOG.md`
-- `CHANGELOG`
-- `docs/CHANGELOG.md`
-
-检测到文件后，会保存上一次内容快照，并在后续检查中提取新增片段附在通知中。
-
-## 注意事项
-
-- `qq_official` 平台不适合用这个插件的 UMO 主动推送方式
-- Linux 服务器部署时建议先安装依赖：`pip install -r requirements.txt`
+仓库图标采用 GitHub Primer Octicons 的 GitHub 标记，并添加监控雷达和通知点。相关第三方许可见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
